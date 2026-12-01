@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import logging
 import sys
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from . import chat, content
 from .config import Config
 from .google_drive import Drive, credentials
+from .sheet import CardSheet
 
 log = logging.getLogger("cardnews.build")
 
@@ -23,7 +26,9 @@ def review_message(topic: str, folder_url: str) -> str:
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     cfg = Config.from_env()
-    drive = Drive(credentials(cfg))
+    creds = credentials(cfg)
+    drive = Drive(creds)
+    sheet = CardSheet(creds, cfg.cardnews_sheet_id) if cfg.cardnews_sheet_id else None
     for arg in argv:
         cs = content.load(Path(arg))
         imgs = cs.images()
@@ -34,6 +39,9 @@ def main(argv: list[str]) -> int:
             drive.upload(folder["id"], img)
         url = folder.get("webViewLink") or f"https://drive.google.com/drive/folders/{folder['id']}"
         log.info("%s → %s", cs.topic, url)
+        if sheet:
+            sheet.upsert(cs.slug, created_at=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M"),
+                         topic=cs.topic, status="검수 대기", drive_folder=url, pr=cfg.pr_url, error="")
         chat.send(cfg.chat_webhook_url, review_message(cs.topic, url))
     return 0
 

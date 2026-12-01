@@ -9,10 +9,13 @@ import argparse
 import logging
 import sys
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from . import chat, content
 from .config import Config
+from .google_drive import credentials
 from .instagram import Instagram, InstagramError
+from .sheet import CardSheet
 from .temp_host import GitHubTempHost
 
 log = logging.getLogger("cardnews.publish")
@@ -41,6 +44,9 @@ def main(argv: list[str]) -> int:
     ig = Instagram(cfg.ig_access_token, cfg.ig_user_id, cfg.ig_api_host, cfg.ig_api_version)
     host = GitHubTempHost(cfg.github_token, cfg.github_repo)
     host.cleanup_all()
+    sheet = None
+    if cfg.cardnews_sheet_id and (cfg.drive_service_account_json or cfg.drive_refresh_token):
+        sheet = CardSheet(credentials(cfg), cfg.cardnews_sheet_id)
     failed = 0
     for cs in todo:
         assets: list[int] = []
@@ -52,13 +58,18 @@ def main(argv: list[str]) -> int:
                 urls.append(host.resolve(url) or url)
             media_id = ig.publish_carousel(urls, cs.caption)
             link = ig.permalink(media_id)
-            cs.save_state(published_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                          media_id=media_id, permalink=link)
+            now = datetime.now(timezone.utc)
+            cs.save_state(published_at=now.isoformat(timespec="seconds"), media_id=media_id, permalink=link)
+            if sheet:
+                sheet.upsert(cs.slug, topic=cs.topic, status="게시 완료", instagram_url=link, error="",
+                             published_at=now.astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M"))
             log.info("게시 완료: %s %s", cs.topic, link)
             chat.send(cfg.chat_webhook_url, f"[인스타그램 게시 완료]\n주제: {cs.topic}\n{link}")
         except (InstagramError, OSError) as e:
             failed += 1
             log.error("게시 실패: %s: %s", cs.topic, e)
+            if sheet:
+                sheet.upsert(cs.slug, topic=cs.topic, status="게시 실패", error=str(e)[:300])
             chat.send(cfg.chat_error_webhook_url or cfg.chat_webhook_url, f"[인스타그램 게시 실패]\n주제: {cs.topic}\n원인: {e}")
         finally:
             for aid in assets:

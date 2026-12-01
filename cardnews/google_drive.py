@@ -13,7 +13,7 @@ from googleapiclient.http import MediaFileUpload
 from .config import Config
 
 log = logging.getLogger(__name__)
-SCOPES = ["https://www.googleapis.com/auth/drive"]
+SCOPES = ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/spreadsheets"]
 FOLDER_MIME = "application/vnd.google-apps.folder"
 
 

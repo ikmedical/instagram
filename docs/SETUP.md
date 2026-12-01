@@ -20,6 +20,7 @@ Settings → General → 맨 아래 Danger Zone → Change visibility → Public
 youtube 저장소에서 `IG_API_HOST` 변수를 쓰고 있다면 Variables 에도 같은 값을 넣어 주세요.
 드라이브 계정(서비스 계정이면 그 이메일)은 아이케이메디컬 공유 드라이브의 **콘텐츠 관리자** 이상이어야 합니다.
 올릴 폴더는 기본값이 `아이케이메디컬 > 카드뉴스` 이고, 바꾸려면 Variables 에 `CARDNEWS_DRIVE_FOLDER_ID` 를 넣습니다.
+카드뉴스 기록은 같은 폴더의 [인스타 카드뉴스 관리](https://docs.google.com/spreadsheets/d/1X_GBYHeapZnAm21rBiBFTwzvbexWKqRBgY0Wh3RMi9Y) 시트 `cardnews` 탭에 남습니다 (세트·주제·상태·드라이브 폴더·PR·게시 링크). 바꾸려면 Variables 에 `CARDNEWS_SHEET_ID`. 릴스는 youtube 작업과 같은 기존 시트(`SHEET_ID`)를 계속 씁니다.
 
 ## 3. 릴스 게시와 토큰 연장
 

@@ -17,6 +17,9 @@ class Config:
     drive_refresh_token: str
     google_client_id: str
     google_client_secret: str
+    # 카드뉴스 관리 시트 (릴스용 SHEET_ID 와 별개)
+    cardnews_sheet_id: str
+    pr_url: str
     # 알림: 검수 요청·게시 완료는 chat_webhook_url, 실패는 chat_error_webhook_url (비우면 기본 웹훅)
     chat_webhook_url: str
     chat_error_webhook_url: str
@@ -37,6 +40,8 @@ class Config:
             drive_refresh_token=_env("DRIVE_REFRESH_TOKEN"),
             google_client_id=_env("GOOGLE_CLIENT_ID"),
             google_client_secret=_env("GOOGLE_CLIENT_SECRET"),
+            cardnews_sheet_id=_env("CARDNEWS_SHEET_ID", "1X_GBYHeapZnAm21rBiBFTwzvbexWKqRBgY0Wh3RMi9Y"),
+            pr_url=_env("PR_URL"),
             chat_webhook_url=_env("GOOGLE_CHAT_WEBHOOK_URL"),
             chat_error_webhook_url=_env("CHAT_ERROR_WEBHOOK_URL"),
             ig_access_token=_env("IG_ACCESS_TOKEN"),
