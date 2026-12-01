@@ -1,0 +1,11 @@
+{
+  "name": "instagram-cardnews",
+  "private": true,
+  "description": "인스타그램 카드뉴스 렌더러",
+  "scripts": {
+    "render": "node render/render.js"
+  },
+  "dependencies": {
+    "playwright": "1.56.1"
+  }
+}

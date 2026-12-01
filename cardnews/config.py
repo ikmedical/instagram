@@ -1,0 +1,46 @@
+"""환경변수 설정. 값은 GitHub Secrets/Variables 에서 들어온다 (youtube 저장소와 같은 이름)."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+def _env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
+
+
+@dataclass
+class Config:
+    # 드라이브: 카드뉴스를 올릴 상위 폴더 (아이케이메디컬 > 카드뉴스)
+    drive_folder_id: str
+    drive_service_account_json: str
+    drive_refresh_token: str
+    google_client_id: str
+    google_client_secret: str
+    # 알림
+    chat_webhook_url: str
+    # 인스타그램
+    ig_access_token: str
+    ig_user_id: str
+    ig_api_host: str
+    ig_api_version: str
+    # 게시용 임시 이미지 호스팅 (GitHub 릴리스)
+    github_token: str
+    github_repo: str
+
+    @classmethod
+    def from_env(cls) -> "Config":
+        return cls(
+            drive_folder_id=_env("CARDNEWS_DRIVE_FOLDER_ID", "1TEk9yisel52WjYJ97gj05LWFbWx9MjTp"),
+            drive_service_account_json=_env("DRIVE_SERVICE_ACCOUNT_JSON"),
+            drive_refresh_token=_env("DRIVE_REFRESH_TOKEN"),
+            google_client_id=_env("GOOGLE_CLIENT_ID"),
+            google_client_secret=_env("GOOGLE_CLIENT_SECRET"),
+            chat_webhook_url=_env("GOOGLE_CHAT_WEBHOOK_URL"),
+            ig_access_token=_env("IG_ACCESS_TOKEN"),
+            ig_user_id=_env("IG_USER_ID"),
+            ig_api_host=_env("IG_API_HOST", "graph.facebook.com"),
+            ig_api_version=_env("IG_API_VERSION", "v23.0"),
+            github_token=_env("GITHUB_TOKEN"),
+            github_repo=_env("GITHUB_REPOSITORY"),
+        )
