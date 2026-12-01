@@ -51,7 +51,9 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID || vars.IG_USER_ID }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           GITHUB_TOKEN: ${{ github.token }}
-          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.CARDNEWS_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          # 인스타 릴스 알림과 같은 스페이스 (성공·검수 / 실패 웹훅 분리)
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          CHAT_ERROR_WEBHOOK_URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL }}
         run: python -m cardnews.publish ${{ inputs.dry_run && '--dry-run' || '' }}
 
       - name: 게시 기록 저장
@@ -64,3 +66,13 @@ jobs:
             git commit -m "카드뉴스 게시 기록"
             git push
           fi
+
+      - name: 실패 알림
+        if: failure()
+        env:
+          URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL || secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$URL" ] && exit 0
+          jq -n --arg t "[카드뉴스] ${{ github.workflow }} 실패
+          $RUN" '{text:$t}' | curl -s -X POST -H 'Content-Type: application/json; charset=UTF-8' -d @- "$URL" >/dev/null

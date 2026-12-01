@@ -17,8 +17,9 @@ class Config:
     drive_refresh_token: str
     google_client_id: str
     google_client_secret: str
-    # 알림
+    # 알림: 검수 요청·게시 완료는 chat_webhook_url, 실패는 chat_error_webhook_url (비우면 기본 웹훅)
     chat_webhook_url: str
+    chat_error_webhook_url: str
     # 인스타그램
     ig_access_token: str
     ig_user_id: str
@@ -37,6 +38,7 @@ class Config:
             google_client_id=_env("GOOGLE_CLIENT_ID"),
             google_client_secret=_env("GOOGLE_CLIENT_SECRET"),
             chat_webhook_url=_env("GOOGLE_CHAT_WEBHOOK_URL"),
+            chat_error_webhook_url=_env("CHAT_ERROR_WEBHOOK_URL"),
             ig_access_token=_env("IG_ACCESS_TOKEN"),
             ig_user_id=_env("IG_USER_ID"),
             ig_api_host=_env("IG_API_HOST", "graph.facebook.com"),

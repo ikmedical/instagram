@@ -15,18 +15,22 @@ Settings → General → 맨 아래 Danger Zone → Change visibility → Public
 | `IG_USER_ID` | youtube 저장소와 같은 값 (Variables 에 있으면 Variables 에) |
 | `DRIVE_SERVICE_ACCOUNT_JSON` 또는 `DRIVE_REFRESH_TOKEN` | youtube 저장소에서 쓰는 쪽과 같은 값 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `DRIVE_REFRESH_TOKEN` 을 쓰는 경우에만 |
-| `CARDNEWS_CHAT_WEBHOOK_URL` | 카드뉴스 알림을 받을 구글챗 스페이스 웹훅 |
+| `IG_CHAT_WEBHOOK_URL`, `IG_CHAT_ERROR_WEBHOOK_URL` | 인스타 릴스 알림과 같은 웹훅 (검수 요청·게시 완료 / 실패) |
 
 youtube 저장소에서 `IG_API_HOST` 변수를 쓰고 있다면 Variables 에도 같은 값을 넣어 주세요.
 드라이브 계정(서비스 계정이면 그 이메일)은 아이케이메디컬 공유 드라이브의 **콘텐츠 관리자** 이상이어야 합니다.
 올릴 폴더는 기본값이 `아이케이메디컬 > 카드뉴스` 이고, 바꾸려면 Variables 에 `CARDNEWS_DRIVE_FOLDER_ID` 를 넣습니다.
 
-## 3. 토큰 연장 (60일 토큰을 쓰는 경우)
+## 3. 릴스 게시와 토큰 연장
 
-youtube 저장소의 `instagram-token-refresh` 작업이 새 토큰을 youtube 저장소에만 저장합니다.
-이 저장소에도 저장되도록 youtube 저장소에 고침이 들어가며, `GH_PAT` 토큰의 접근 저장소에 `ikmedical/instagram` 을 추가해야 합니다
-(GitHub → Settings → Developer settings → Fine-grained tokens → 해당 토큰 → Repository access 에 instagram 추가, Secrets: Read and write).
-만료 없는 시스템 사용자 토큰이면 이 단계는 필요 없습니다.
+인스타 릴스(숏츠) 게시(`shorts-to-instagram.yml`)와 60일 토큰 연장(`instagram-token-refresh.yml`)도 이 저장소에서 돌아갑니다.
+코드는 youtube 저장소의 `instagram/` 과 드라이브·시트·알림 공용 모듈(`uploader/` 일부)을 그대로 옮겨 왔고, 시트와 드라이브 폴더는 youtube 작업과 같은 것을 씁니다.
+토큰 연장 작업은 새 토큰을 이 저장소의 `IG_ACCESS_TOKEN` 에 저장하므로, `GH_PAT` 에 이 저장소의 Secrets 쓰기 권한이 있어야 합니다.
+
+**옮기는 순서** (두 저장소가 동시에 릴스를 올리지 않도록)
+1. youtube 저장소의 *instagram 저장소로 시크릿·변수 복사* 작업 실행
+2. 이 저장소의 PR 병합 → 여기서 릴스 작업 시작
+3. 바로 이어서 youtube 저장소의 인스타 작업 제거 PR 병합 (한국 시간 08:00 게시 시각 근처는 피하기)
 
 ## 4. 시험
 

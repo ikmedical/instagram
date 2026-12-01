@@ -1,4 +1,4 @@
-# 인스타그램 카드뉴스 자동화
+# 인스타그램 자동화 (카드뉴스 + 릴스)
 
 주 2회 Claude 가 주제를 정해 6장짜리 카드뉴스를 만들고, 검수 후 인스타그램에 캐러셀로 게시한다.
 
@@ -14,6 +14,7 @@ Claude (주 2회 예약 작업)
 |---|---|
 | `render/render.js` | content.json → 슬라이드 JPEG (Playwright). 디자인·아이콘·폰트(Pretendard) |
 | `cardnews/` | 드라이브 업로드, 구글챗 알림, 인스타그램 캐러셀 게시 |
+| `instagram/`, `uploader/` | 숏츠 → 인스타 릴스 게시와 토큰 연장 (youtube 저장소에서 이관, 시트·드라이브 공용) |
 | `sets/` | 세트별 content.json 과 게시 기록 state.json |
 | `CLAUDE.md` | 문구 작성 규칙 (톤, 형식, 금지 사항) |
 

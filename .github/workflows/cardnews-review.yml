@@ -69,6 +69,18 @@ jobs:
           DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.CARDNEWS_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          # 인스타 릴스 알림과 같은 스페이스 (성공·검수 / 실패 웹훅 분리)
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          CHAT_ERROR_WEBHOOK_URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL }}
           CARDNEWS_DRIVE_FOLDER_ID: ${{ vars.CARDNEWS_DRIVE_FOLDER_ID }}
         run: python -m cardnews.build ${{ steps.sets.outputs.list }}
+
+      - name: 실패 알림
+        if: failure()
+        env:
+          URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL || secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$URL" ] && exit 0
+          jq -n --arg t "[카드뉴스] ${{ github.workflow }} 실패
+          $RUN" '{text:$t}' | curl -s -X POST -H 'Content-Type: application/json; charset=UTF-8' -d @- "$URL" >/dev/null

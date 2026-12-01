@@ -59,7 +59,7 @@ def main(argv: list[str]) -> int:
         except (InstagramError, OSError) as e:
             failed += 1
             log.error("게시 실패: %s: %s", cs.topic, e)
-            chat.send(cfg.chat_webhook_url, f"[인스타그램 게시 실패]\n주제: {cs.topic}\n원인: {e}")
+            chat.send(cfg.chat_error_webhook_url or cfg.chat_webhook_url, f"[인스타그램 게시 실패]\n주제: {cs.topic}\n원인: {e}")
         finally:
             for aid in assets:
                 host.delete(aid)
