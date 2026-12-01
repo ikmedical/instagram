@@ -15,7 +15,8 @@ Settings → General → 맨 아래 Danger Zone → Change visibility → Public
 | `IG_USER_ID` | youtube 저장소와 같은 값 (Variables 에 있으면 Variables 에) |
 | `DRIVE_SERVICE_ACCOUNT_JSON` 또는 `DRIVE_REFRESH_TOKEN` | youtube 저장소에서 쓰는 쪽과 같은 값 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `DRIVE_REFRESH_TOKEN` 을 쓰는 경우에만 |
-| `IG_CHAT_WEBHOOK_URL`, `IG_CHAT_ERROR_WEBHOOK_URL` | 인스타 릴스 알림과 같은 웹훅 (검수 요청·게시 완료 / 실패) |
+| `CARDNEWS_REVIEW_WEBHOOK_URL` | 카드뉴스 **검수 요청**을 받을 구글챗 스페이스 웹훅 |
+| `IG_CHAT_WEBHOOK_URL`, `IG_CHAT_ERROR_WEBHOOK_URL` | 인스타 릴스 알림과 같은 웹훅 (게시 완료 / 실패) |
 
 youtube 저장소에서 `IG_API_HOST` 변수를 쓰고 있다면 Variables 에도 같은 값을 넣어 주세요.
 드라이브 계정(서비스 계정이면 그 이메일)은 아이케이메디컬 공유 드라이브의 **콘텐츠 관리자** 이상이어야 합니다.

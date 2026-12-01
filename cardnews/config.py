@@ -20,7 +20,9 @@ class Config:
     # 카드뉴스 관리 시트 (릴스용 SHEET_ID 와 별개)
     cardnews_sheet_id: str
     pr_url: str
-    # 알림: 검수 요청·게시 완료는 chat_webhook_url, 실패는 chat_error_webhook_url (비우면 기본 웹훅)
+    # 알림: 검수 요청은 review_webhook_url (카드뉴스 검수 스페이스),
+    # 게시 완료는 chat_webhook_url, 실패는 chat_error_webhook_url (릴스와 같은 웹훅)
+    review_webhook_url: str
     chat_webhook_url: str
     chat_error_webhook_url: str
     # 인스타그램
@@ -42,6 +44,7 @@ class Config:
             google_client_secret=_env("GOOGLE_CLIENT_SECRET"),
             cardnews_sheet_id=_env("CARDNEWS_SHEET_ID", "1X_GBYHeapZnAm21rBiBFTwzvbexWKqRBgY0Wh3RMi9Y"),
             pr_url=_env("PR_URL"),
+            review_webhook_url=_env("CARDNEWS_REVIEW_WEBHOOK_URL"),
             chat_webhook_url=_env("GOOGLE_CHAT_WEBHOOK_URL"),
             chat_error_webhook_url=_env("CHAT_ERROR_WEBHOOK_URL"),
             ig_access_token=_env("IG_ACCESS_TOKEN"),
