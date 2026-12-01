@@ -69,9 +69,8 @@ jobs:
           DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          # 인스타 릴스 알림과 같은 스페이스 (성공·검수 / 실패 웹훅 분리)
-          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
-          CHAT_ERROR_WEBHOOK_URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL }}
+          # 검수 요청은 카드뉴스 검수 스페이스 웹훅으로 (릴스 알림 스페이스 아님)
+          CARDNEWS_REVIEW_WEBHOOK_URL: ${{ secrets.CARDNEWS_REVIEW_WEBHOOK_URL }}
           CARDNEWS_DRIVE_FOLDER_ID: ${{ vars.CARDNEWS_DRIVE_FOLDER_ID }}
           CARDNEWS_SHEET_ID: ${{ vars.CARDNEWS_SHEET_ID }}
           PR_URL: ${{ github.event.pull_request.html_url }}

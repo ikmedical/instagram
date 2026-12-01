@@ -42,7 +42,8 @@ def main(argv: list[str]) -> int:
         if sheet:
             sheet.upsert(cs.slug, created_at=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M"),
                          topic=cs.topic, status="검수 대기", drive_folder=url, pr=cfg.pr_url, error="")
-        chat.send(cfg.chat_webhook_url, review_message(cs.topic, url))
+        # 검수 요청은 검수 스페이스로만. 비어 있으면 릴스 스페이스로 잘못 보내지 않고 로그만 남긴다
+        chat.send(cfg.review_webhook_url, review_message(cs.topic, url))
     return 0
 
 
