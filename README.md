@@ -20,4 +20,4 @@ Claude (주 2회 예약 작업)
 
 로컬 미리보기: `npm ci && node render/render.js sets/2026-12-01-hearing-loss-signs` → `sets/…/out/*.jpg`
 
-처음 설정은 [docs/SETUP.md](docs/SETUP.md).
+처음 설정은 [docs/SETUP.md](docs/SETUP.md), 릴스 게시 설명은 [docs/REELS.md](docs/REELS.md).
