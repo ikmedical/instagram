@@ -1,0 +1,50 @@
+"""검수용: 렌더된 슬라이드를 드라이브 주제 폴더에 올리고 구글챗으로 검수 요청을 보낸다.
+
+사용법: python -m cardnews.build sets/<세트> [sets/<세트> ...]
+(먼저 node render/render.js sets/<세트> 로 out/*.jpg 를 만들어 둔다)
+"""
+from __future__ import annotations
+
+import logging
+import sys
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from . import chat, content
+from .config import Config
+from .google_drive import Drive, credentials
+from .sheet import CardSheet
+
+log = logging.getLogger("cardnews.build")
+
+
+def review_message(topic: str, folder_url: str) -> str:
+    return f"[카드뉴스 검수 요청]\n주제: {topic}\n폴더: {folder_url}"
+
+
+def main(argv: list[str]) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    cfg = Config.from_env()
+    creds = credentials(cfg)
+    drive = Drive(creds)
+    sheet = CardSheet(creds, cfg.cardnews_sheet_id) if cfg.cardnews_sheet_id else None
+    for arg in argv:
+        cs = content.load(Path(arg))
+        imgs = cs.images()
+        if len(imgs) != content.SLIDE_COUNT:
+            raise SystemExit(f"{cs.slug}: 렌더된 이미지가 {len(imgs)}장입니다. render 를 먼저 실행하세요.")
+        folder = drive.ensure_folder(cfg.drive_folder_id, cs.topic)
+        for img in imgs:
+            drive.upload(folder["id"], img)
+        url = folder.get("webViewLink") or f"https://drive.google.com/drive/folders/{folder['id']}"
+        log.info("%s → %s", cs.topic, url)
+        if sheet:
+            sheet.upsert(cs.slug, created_at=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M"),
+                         topic=cs.topic, status="검수 대기", drive_folder=url, pr=cfg.pr_url, error="")
+        chat.send(cfg.chat_webhook_url, review_message(cs.topic, url))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

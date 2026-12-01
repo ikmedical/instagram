@@ -1,0 +1,121 @@
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from cardnews import content
+from cardnews.build import review_message
+from cardnews.instagram import Instagram, InstagramError
+
+
+SAMPLE = Path(__file__).parent / "fixtures" / "sample.json"
+
+
+def test_all_sets_valid():
+    # sets/ 의 모든 세트가 형식에 맞는지 (load 가 검증 실패 시 ValueError)
+    for cs in content.all_sets():
+        assert len(cs.data["slides"]) == content.SLIDE_COUNT
+
+
+def _sample():
+    return copy.deepcopy(json.loads(SAMPLE.read_text("utf-8")))
+
+
+def test_sample_valid():
+    assert content.validate(_sample()) == []
+
+
+def test_validate_catches_wrong_count_and_order():
+    d = _sample()
+    d["slides"] = d["slides"][:5]
+    assert any("6장" in e for e in content.validate(d))
+    d = _sample()
+    d["slides"][0], d["slides"][5] = d["slides"][5], d["slides"][0]
+    errs = content.validate(d)
+    assert any("cover" in e for e in errs) and any("cta" in e for e in errs)
+
+
+def test_validate_long_title_line():
+    d = _sample()
+    d["slides"][1]["title"] = ["아주아주아주아주 긴 제목 줄"]
+    assert any("9자" in e for e in content.validate(d))
+
+
+def test_review_message_has_topic_and_link():
+    msg = review_message("난청 신호", "https://drive.google.com/drive/folders/x")
+    assert "난청 신호" in msg and "https://drive.google.com/drive/folders/x" in msg
+
+
+class FakeIG(Instagram):
+    def __init__(self):
+        super().__init__("tok", "123")
+        self.calls = []
+        self.n = 0
+
+    def _call(self, method, path, **params):
+        self.calls.append((method, path, params))
+        if method == "GET":
+            return {"status_code": "FINISHED"}
+        self.n += 1
+        return {"id": str(self.n)}
+
+
+def test_publish_carousel_flow():
+    ig = FakeIG()
+    media = ig.publish_carousel([f"https://x/{i}.jpg" for i in range(6)], "캡션", sleep=lambda s: None)
+    posts = [c for c in ig.calls if c[0] == "POST"]
+    assert len(posts) == 8  # 항목 6 + 캐러셀 1 + 게시 1
+    assert all(p[2].get("is_carousel_item") == "true" for p in posts[:6])
+    assert posts[6][2]["media_type"] == "CAROUSEL" and posts[6][2]["children"] == "1,2,3,4,5,6"
+    assert posts[7][1].endswith("media_publish") and media == "8"
+
+
+def test_publish_carousel_rejects_bad_count():
+    with pytest.raises(InstagramError):
+        FakeIG().publish_carousel(["https://x/1.jpg"], "c")
+
+
+class FakeValues:
+    def __init__(self, rows):
+        self.rows = rows
+        self.calls = []
+
+    def _exec(self, result=None):
+        class R:
+            def execute(_self):
+                return result or {}
+        return R()
+
+    def get(self, **kw):
+        return self._exec({"values": [list(r) for r in self.rows]})
+
+    def update(self, spreadsheetId, range, valueInputOption, body):
+        self.calls.append(("update", range, body["values"][0]))
+        return self._exec()
+
+    def append(self, spreadsheetId, range, valueInputOption, insertDataOption, body):
+        self.calls.append(("append", range, body["values"][0]))
+        return self._exec()
+
+
+def _sheet(rows):
+    from cardnews.sheet import CardSheet
+    s = CardSheet.__new__(CardSheet)
+    s.id, s.tab = "sid", "cardnews"
+    vals = FakeValues(rows)
+    s.svc = type("S", (), {"values": lambda self: vals})()
+    return s, vals
+
+
+def test_sheet_upsert_appends_then_updates():
+    from cardnews.sheet import HEADERS
+    s, vals = _sheet([HEADERS])
+    s.upsert("2026-12-03-x", topic="주제", status="검수 대기")
+    kind, _, row = vals.calls[-1]
+    assert kind == "append" and row[0] == "2026-12-03-x" and row[HEADERS.index("status")] == "검수 대기"
+    s, vals = _sheet([HEADERS, row])
+    s.upsert("2026-12-03-x", status="게시 완료", instagram_url="https://ig/p/1")
+    kind, rng, row2 = vals.calls[-1]
+    assert kind == "update" and rng == "cardnews!A2"
+    assert row2[HEADERS.index("topic")] == "주제" and row2[HEADERS.index("status")] == "게시 완료"
