@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 가 아직 ubuntu 26.04 를 지원하지 않음
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
