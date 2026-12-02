@@ -119,3 +119,12 @@ def test_sheet_upsert_appends_then_updates():
     kind, rng, row2 = vals.calls[-1]
     assert kind == "update" and rng == "cardnews!A2"
     assert row2[HEADERS.index("topic")] == "주제" and row2[HEADERS.index("status")] == "게시 완료"
+
+
+def test_numbered_folder_name():
+    from cardnews.google_drive import numbered_name, strip_number
+    existing = ["01.나이가 들면", "06.보청기 적응", "놓치기 쉬운 난청 초기 신호 4가지"]
+    assert numbered_name("놓치기 쉬운 난청 초기 신호 4가지", existing) == "07.놓치기 쉬운 난청 초기 신호 4가지"
+    assert numbered_name("보청기 적응", existing) == "06.보청기 적응"
+    assert numbered_name("새 주제", []) == "01.새 주제"
+    assert strip_number("12. 주제") == "주제"

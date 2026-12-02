@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 
 from google.oauth2 import service_account
@@ -35,6 +36,23 @@ def credentials(cfg: Config):
     raise SystemExit("DRIVE_SERVICE_ACCOUNT_JSON 또는 DRIVE_REFRESH_TOKEN 이 필요합니다.")
 
 
+NUM_RE = re.compile(r"^(\d+)\.\s*")
+
+
+def strip_number(name: str) -> str:
+    return NUM_RE.sub("", name, count=1).strip()
+
+
+def numbered_name(topic: str, existing: list[str]) -> str:
+    """이미 같은 주제(번호 포함)가 있으면 그 이름, 없으면 가장 큰 번호 + 1."""
+    topic = topic.strip()
+    for n in existing:
+        if NUM_RE.match(n) and strip_number(n) == topic:
+            return n
+    nums = [int(m.group(1)) for n in existing if (m := NUM_RE.match(n))]
+    return f"{(max(nums) if nums else 0) + 1:02d}.{topic}"
+
+
 def _q(s: str) -> str:
     return s.replace("\\", "\\\\").replace("'", "\\'")
 
@@ -52,11 +70,34 @@ class Drive:
         ).execute().get("files", [])
         return files[0] if files else None
 
-    def ensure_folder(self, parent: str, name: str) -> dict:
-        """같은 이름 폴더가 있으면 그대로 쓴다 (다시 실행해도 폴더가 늘지 않게)."""
-        found = self._find(parent, name, FOLDER_MIME)
-        if found:
-            return found
+    def _folders(self, parent: str) -> list[dict]:
+        out, token = [], None
+        while True:
+            resp = self.svc.files().list(
+                q=f"'{parent}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
+                fields="nextPageToken, files(id, name, webViewLink)", pageSize=200, pageToken=token,
+                supportsAllDrives=True, includeItemsFromAllDrives=True,
+            ).execute()
+            out.extend(resp.get("files", []))
+            token = resp.get("nextPageToken")
+            if not token:
+                return out
+
+    def ensure_folder(self, parent: str, topic: str) -> dict:
+        """주제 폴더를 "NN.주제" 이름으로 찾거나 만든다 (기존 01.~06. 번호에 이어서).
+
+        같은 주제 폴더가 있으면 그대로 쓰고(다시 실행해도 폴더가 늘지 않게),
+        번호 없이 만들어진 폴더면 번호를 붙여 이름을 바꾼다.
+        """
+        folders = self._folders(parent)
+        name = numbered_name(topic, [f["name"] for f in folders])
+        for f in folders:
+            if strip_number(f["name"]) == topic.strip():
+                if f["name"] != name and not NUM_RE.match(f["name"]):
+                    f = self.svc.files().update(
+                        fileId=f["id"], body={"name": name}, fields="id, name, webViewLink", supportsAllDrives=True
+                    ).execute()
+                return f
         return self.svc.files().create(
             body={"name": name, "mimeType": FOLDER_MIME, "parents": [parent]},
             fields="id, name, webViewLink",
