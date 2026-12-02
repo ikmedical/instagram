@@ -58,16 +58,17 @@ class Instagram:
         raise InstagramError("알 수 없는 오류")
 
     def user_id(self) -> str:
+        """인스타그램 계정 ID. IG_USER_ID 가 없으면 릴스 작업(instagram.api)과 같은 방법으로 토큰에서 찾는다.
+
+        시스템 사용자 토큰은 me/accounts 가 막혀 있을 수 있어(API access blocked),
+        assigned_instagram_accounts 등 여러 경로를 시도하는 릴스 쪽 로직을 그대로 쓴다.
+        """
         if not self._user_id:
-            if "graph.instagram.com" in self.base:
-                me = self._call("GET", "me", fields="user_id")
-                self._user_id = str(me.get("user_id") or me["id"])
-            else:
-                pages = self._call("GET", "me/accounts", fields="instagram_business_account").get("data", [])
-                ids = [p["instagram_business_account"]["id"] for p in pages if p.get("instagram_business_account")]
-                if len(ids) != 1:
-                    raise InstagramError("인스타그램 계정 ID 를 정하지 못했습니다. IG_USER_ID 를 설정해 주세요.")
-                self._user_id = str(ids[0])
+            from instagram.api import Instagram as ReelsInstagram
+
+            host = self.base.split("/")[2]
+            version = self.base.rsplit("/", 1)[1]
+            self._user_id = ReelsInstagram(self.token, version, host, session=self.http).user_id()
         return self._user_id
 
     def _wait(self, container_id: str, timeout_s: int = 300, interval_s: int = 5, sleep=time.sleep) -> None:
@@ -87,10 +88,16 @@ class Instagram:
     def publish_carousel(self, image_urls: list[str], caption: str, sleep=time.sleep) -> str:
         if not 2 <= len(image_urls) <= 10:
             raise InstagramError("캐러셀은 2~10장이어야 합니다.")
-        uid = self.user_id()
+        try:
+            uid = self.user_id()
+        except InstagramError as e:
+            raise InstagramError(f"계정 ID 확인 단계: {e}", e.code) from e
         children = []
-        for url in image_urls:
-            cid = str(self._call("POST", f"{uid}/media", image_url=url, is_carousel_item="true")["id"])
+        for i, url in enumerate(image_urls, 1):
+            try:
+                cid = str(self._call("POST", f"{uid}/media", image_url=url, is_carousel_item="true")["id"])
+            except InstagramError as e:
+                raise InstagramError(f"{i}번째 이미지 등록 단계: {e} (code {e.code})", e.code) from e
             children.append(cid)
         for cid in children:
             self._wait(cid, sleep=sleep)

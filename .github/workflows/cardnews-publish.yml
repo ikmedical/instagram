@@ -51,6 +51,12 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID || vars.IG_USER_ID }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           GITHUB_TOKEN: ${{ github.token }}
+          # 관리 시트 기록용 (드라이브 계정)
+          DRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.DRIVE_SERVICE_ACCOUNT_JSON }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CARDNEWS_SHEET_ID: ${{ vars.CARDNEWS_SHEET_ID }}
           # 인스타 릴스 알림과 같은 스페이스 (성공·검수 / 실패 웹훅 분리)
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           CHAT_ERROR_WEBHOOK_URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL }}
