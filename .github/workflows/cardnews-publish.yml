@@ -47,6 +47,9 @@ jobs:
 
       - name: 게시
         env:
+          # Buffer API 키가 있으면 Meta 앱 대신 Buffer 로 게시
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_CHANNEL_ID: ${{ vars.BUFFER_CHANNEL_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID || vars.IG_USER_ID }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}

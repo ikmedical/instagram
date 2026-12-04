@@ -45,12 +45,17 @@ class IGConfig:
     stale_hours: int
     timezone: str
     dry_run: bool
+    buffer_api_key: str | None = None
+    buffer_channel_id: str | None = None
 
     @classmethod
     def from_env(cls) -> "IGConfig":
         thumb = _env("IG_THUMB_OFFSET_MS")
         return cls(
             access_token=_env("IG_ACCESS_TOKEN"),
+            # BUFFER_API_KEY 가 있으면 Meta 앱 대신 Buffer 로 게시한다
+            buffer_api_key=_env("BUFFER_API_KEY"),
+            buffer_channel_id=_env("BUFFER_CHANNEL_ID"),
             api_version=_env("IG_API_VERSION", "v23.0") or "v23.0",
             # graph.facebook.com: 통합 로그인·시스템 사용자 토큰 / graph.instagram.com: Instagram 로그인 토큰
             api_host=_env("IG_API_HOST", "graph.facebook.com") or "graph.facebook.com",
@@ -78,12 +83,16 @@ class IGConfig:
             dry_run=_bool("DRY_RUN", False),
         )
 
+    @property
+    def use_buffer(self) -> bool:
+        return bool(self.buffer_api_key)
+
     def validate(self) -> None:
         missing = []
         if not self.sheet_id:
             missing.append("SHEET_ID")
-        if not self.access_token and not self.dry_run:
-            missing.append("IG_ACCESS_TOKEN")
+        if not self.access_token and not self.buffer_api_key and not self.dry_run:
+            missing.append("BUFFER_API_KEY (또는 IG_ACCESS_TOKEN)")
         try:
             hh, mm = (int(x) for x in self.publish_time.split(":"))
             assert 0 <= hh < 24 and 0 <= mm < 60

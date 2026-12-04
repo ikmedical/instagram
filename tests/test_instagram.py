@@ -371,3 +371,88 @@ def test_plan_test_post():
         m.plan([row(1, at(D), ig_status="success")], cfg(test_post="숏츠1.mp4"), TZ, D)
     with pytest.raises(SystemExit):
         m.plan(rows, cfg(test_post="없는파일"), TZ, D)
+
+
+class FakeBuffer:
+    calls = []
+    statuses = []  # post_status 가 차례로 돌려줄 값
+    fail = None
+
+    def __init__(self, key, channel=None):
+        self.channel_name = "phonak_seocho"
+
+    def channel_id(self):
+        return "ch1"
+
+    def create_reel(self, url, caption, share, thumb):
+        FakeBuffer.calls.append(("create", url, caption))
+        if FakeBuffer.fail:
+            raise FakeBuffer.fail
+        return "p1"
+
+    def post_status(self, pid):
+        FakeBuffer.calls.append(("status", pid))
+        return FakeBuffer.statuses.pop(0) if FakeBuffer.statuses else ("sending", "", "")
+
+    def wait_until_sent(self, pid, timeout, sleep=None):
+        status, link, err = self.post_status(pid)
+        if status == "sent":
+            return link
+        if status == "error":
+            raise m.BufferError(f"Buffer 가 인스타그램 게시에 실패했습니다: {err}")
+        return None
+
+
+@pytest.fixture
+def benv(env, monkeypatch):
+    monkeypatch.setattr(m, "Buffer", FakeBuffer)
+    FakeBuffer.calls, FakeBuffer.statuses, FakeBuffer.fail = [], [], None
+
+
+def test_buffer_publishes_at_slot(benv):
+    c, t = at_offset(20, buffer_api_key="k", access_token=None)
+    FakeSheet.rows = [row(2, t)]
+    FakeBuffer.statuses = [("sent", "https://instagram.com/reel/b", "")]
+    slept = []
+    m._run(c, FakeChat(), sleep=slept.append)
+    s = FakeSheet.saved[2]
+    assert s["ig_status"] == "success" and s["ig_url"] == "https://instagram.com/reel/b"
+    assert s["ig_media_id"] == "buffer:p1"
+    assert FakeBuffer.calls[0] == ("create", "https://example/v.mp4", "제목2\n\n고정 설명 숏츠2")
+    assert slept and 0 < slept[0] <= 20 * 60  # 정각까지 기다렸다가 Buffer 에 넘김
+    assert FakeIG.calls == []  # Meta 앱은 쓰지 않음
+    assert FakeHost.deleted == [99]
+    assert FakeChat.msgs[-1] == ("제목2\nhttps://instagram.com/reel/b", False)
+
+
+def test_buffer_still_sending_then_finished_next_run(benv):
+    c, t = at_offset(-5, buffer_api_key="k", access_token=None)
+    FakeSheet.rows = [row(2, t)]
+    m._run(c, FakeChat(), sleep=lambda s: None)
+    s = FakeSheet.saved[2]
+    assert s["ig_status"] == "uploading" and s["ig_media_id"] == "buffer:p1"
+    assert FakeHost.deleted == []  # Buffer 가 아직 가져가는 중일 수 있어 남겨 둠
+    # 다음 실행: 같은 날 다시 올리지 않고, 게시 여부만 확인
+    FakeSheet.rows = [Row(2, [s[h] for h in HEADERS])]
+    FakeBuffer.calls, FakeBuffer.statuses = [], [("sent", "https://instagram.com/reel/b", "")]
+    m._run(c, FakeChat(), sleep=lambda s: None)
+    assert [x[0] for x in FakeBuffer.calls] == ["status"]
+    assert FakeSheet.saved[2]["ig_status"] == "success"
+    assert FakeSheet.saved[2]["ig_url"] == "https://instagram.com/reel/b"
+
+
+def test_buffer_publish_error_can_retry(benv):
+    c, t = at_offset(-5, buffer_api_key="k", access_token=None)
+    FakeSheet.rows = [row(2, t)]
+    FakeBuffer.statuses = [("error", "", "video too short")]
+    m._run(c, FakeChat(), sleep=lambda s: None)
+    s = FakeSheet.saved[2]
+    assert s["ig_status"] == "failed" and s["ig_media_id"] == ""
+    assert FakeChat.msgs[-1][1] is True and "video too short" in FakeChat.msgs[-1][0]
+    assert FakeHost.deleted == [99]
+
+
+def test_buffer_config_needs_no_meta_token():
+    cfg(access_token=None, buffer_api_key="k").validate()
+    with pytest.raises(SystemExit):
+        cfg(access_token=None).validate()

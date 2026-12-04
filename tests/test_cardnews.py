@@ -128,3 +128,62 @@ def test_numbered_folder_name():
     assert numbered_name("보청기 적응", existing) == "06.보청기 적응"
     assert numbered_name("새 주제", []) == "01.새 주제"
     assert strip_number("12. 주제") == "주제"
+
+
+def test_publish_via_buffer(monkeypatch, tmp_path):
+    import cardnews.publish as pub
+
+    class CS:
+        slug, topic, caption = "s1", "주제", "캡션"
+        saved = {}
+
+        def images(self):
+            return [tmp_path / f"{i}.jpg" for i in range(6)]
+
+        def save_state(self, **kw):
+            CS.saved = kw
+
+    class Host:
+        deleted = []
+
+        def __init__(self, *a):
+            pass
+
+        def cleanup_all(self):
+            return 0
+
+        def upload(self, path):
+            return f"https://dl/{path.split('/')[-1]}", len(Host.deleted) + 1
+
+        def resolve(self, url):
+            raise AssertionError("Buffer 에는 다운로드 주소를 그대로 넘긴다")
+
+        def delete(self, aid):
+            Host.deleted.append(aid)
+
+    class Buf:
+        calls = []
+
+        def __init__(self, key, ch):
+            pass
+
+        def create_carousel(self, urls, caption):
+            Buf.calls.append((urls, caption))
+            return "p9"
+
+        def wait_until_sent(self, pid, timeout, sleep=None):
+            return "https://instagram.com/p/z"
+
+    sent = []
+    monkeypatch.setenv("BUFFER_API_KEY", "k")
+    monkeypatch.setenv("CARDNEWS_SHEET_ID", "")
+    monkeypatch.setattr(pub, "pending", lambda: [CS()])
+    monkeypatch.setattr(pub, "GitHubTempHost", Host)
+    monkeypatch.setattr(pub, "Buffer", Buf)
+    monkeypatch.setattr(pub, "Instagram", lambda *a: (_ for _ in ()).throw(AssertionError("Meta 사용 안 함")))
+    monkeypatch.setattr(pub.chat, "send", lambda url, text: sent.append(text))
+    assert pub.main([], sleep=lambda s: None) == 0
+    assert len(Buf.calls[0][0]) == 6 and Buf.calls[0][0][0] == "https://dl/0.jpg"
+    assert CS.saved["media_id"] == "buffer:p9" and CS.saved["permalink"] == "https://instagram.com/p/z"
+    assert len(Host.deleted) == 6
+    assert "https://instagram.com/p/z" in sent[-1]

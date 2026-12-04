@@ -17,7 +17,22 @@
 - 인스타 연동 **전에 이미 공개된 숏츠**(처음 실행한 날보다 전에 공개된 것)는 올리지 않고 시트에 `ig_status=skip` 으로 표시합니다. 그래도 올리려면 그 행의 `ig_status` 를 `failed`, `ig_attempts` 를 `0` 으로 바꾸면 다음 실행에서 올립니다.
 - 영상은 Meta 서버로 **직접 업로드**합니다. 혹시 직접 업로드가 안 되면 이 저장소의 `instagram-temp` 릴리스(Releases)에 무작위 이름으로 잠깐 올려 공개 URL 로 넘기고, 인스타그램이 가져가면(보통 1~3분) **바로 삭제**합니다. 이 릴리스가 생기면 지우지 마세요.
 
-## 1) 인스타그램 토큰 발급 (Meta 앱, 통합 로그인)
+## 0) Buffer 로 게시 (권장, 2026-12-04 부터)
+
+Meta 개발자 앱이 막혀서(`API access blocked`) Buffer 를 거쳐 올립니다. `BUFFER_API_KEY` Secret 이 있으면 Meta 앱 대신 Buffer 를 씁니다. 1)~2) 는 필요 없습니다.
+
+1. [Buffer](https://publish.buffer.com) 에 로그인 → **Channels** 에서 Instagram(@phonak_seocho, 비즈니스 계정) 연결
+2. 프로필 아이콘 → **Settings → API** (<https://publish.buffer.com/settings/api>) → Personal Access → **+ New Key** → 만료 기간은 **1년** → 생성된 키 복사 (한 번만 보임)
+3. 이 저장소 Settings → Secrets and variables → Actions → Secrets 에 `BUFFER_API_KEY` 로 저장
+4. (선택) Buffer 에 인스타 채널이 여러 개면 Variables 에 `BUFFER_CHANNEL_ID`
+
+동작: 8시 정각에 영상을 `instagram-temp` 릴리스에 잠깐 올려 공개 URL 을 만들고, Buffer 에 '지금 게시'로 넘깁니다. Buffer 가 인스타에 올리면(보통 몇 분) 임시 파일을 지우고 시트 ig_* 칸과 Chat 에 기록합니다. 20분 안에 확인이 안 되면 시트를 `uploading`(ig_media_id=`buffer:<id>`)으로 두고 다음 실행에서 결과만 확인합니다. 같은 날 두 번 올리지 않습니다.
+
+카드뉴스 게시(`cardnews-publish.yml`)도 같은 `BUFFER_API_KEY` 로 Buffer 를 거쳐 올립니다.
+
+**API 키는 최대 1년 뒤 만료**됩니다. 만료되면 실패 알림이 오니 2)~3) 을 다시 하면 됩니다.
+
+## 1) 인스타그램 토큰 발급 (Meta 앱, 통합 로그인) — Buffer 를 쓰면 필요 없음
 
 새로 만든 Meta 앱은 **"API setup with Unified login"(통합 로그인)** 만 쓸 수 있습니다. 이 방식의 토큰은 비즈니스 포트폴리오의 **시스템 사용자 액세스 토큰**이라 **만료되지 않습니다.** (페이스북 페이지는 필요 없습니다)
 
