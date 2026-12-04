@@ -94,14 +94,24 @@ class Buffer:
         video: dict = {"url": video_url}
         if thumb_offset_ms is not None:
             video["metadata"] = {"thumbnailOffset": thumb_offset_ms}
+        return self._create([{"video": video}], caption, {"type": "reel", "shouldShareToFeed": share_to_feed})
+
+    def create_carousel(self, image_urls: list[str], caption: str) -> str:
+        """여러 장 이미지 게시물 (카드뉴스)"""
+        if not 2 <= len(image_urls) <= 10:
+            raise BufferError("캐러셀은 2~10장이어야 합니다.")
+        return self._create([{"image": {"url": u}} for u in image_urls], caption,
+                            {"type": "post", "shouldShareToFeed": True})
+
+    def _create(self, assets: list[dict], caption: str, instagram: dict) -> str:
         variables = {
             "input": {
                 "channelId": self.channel_id(),
                 "text": caption,
                 "schedulingType": "automatic",
                 "mode": "shareNow",
-                "assets": [{"video": video}],
-                "metadata": {"instagram": {"type": "reel", "shouldShareToFeed": share_to_feed}},
+                "assets": assets,
+                "metadata": {"instagram": instagram},
             }
         }
         data = self.gql(

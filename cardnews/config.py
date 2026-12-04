@@ -30,6 +30,9 @@ class Config:
     ig_user_id: str
     ig_api_host: str
     ig_api_version: str
+    # Buffer (있으면 Meta 앱 대신 Buffer 로 게시)
+    buffer_api_key: str
+    buffer_channel_id: str
     # 게시용 임시 이미지 호스팅 (GitHub 릴리스)
     github_token: str
     github_repo: str
@@ -51,6 +54,8 @@ class Config:
             ig_user_id=_env("IG_USER_ID"),
             ig_api_host=_env("IG_API_HOST", "graph.facebook.com"),
             ig_api_version=_env("IG_API_VERSION", "v23.0"),
+            buffer_api_key=_env("BUFFER_API_KEY"),
+            buffer_channel_id=_env("BUFFER_CHANNEL_ID"),
             github_token=_env("GITHUB_TOKEN"),
             github_repo=_env("GITHUB_REPOSITORY"),
         )

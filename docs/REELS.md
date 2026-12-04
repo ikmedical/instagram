@@ -28,6 +28,8 @@ Meta 개발자 앱이 막혀서(`API access blocked`) Buffer 를 거쳐 올립�
 
 동작: 8시 정각에 영상을 `instagram-temp` 릴리스에 잠깐 올려 공개 URL 을 만들고, Buffer 에 '지금 게시'로 넘깁니다. Buffer 가 인스타에 올리면(보통 몇 분) 임시 파일을 지우고 시트 ig_* 칸과 Chat 에 기록합니다. 20분 안에 확인이 안 되면 시트를 `uploading`(ig_media_id=`buffer:<id>`)으로 두고 다음 실행에서 결과만 확인합니다. 같은 날 두 번 올리지 않습니다.
 
+카드뉴스 게시(`cardnews-publish.yml`)도 같은 `BUFFER_API_KEY` 로 Buffer 를 거쳐 올립니다.
+
 **API 키는 최대 1년 뒤 만료**됩니다. 만료되면 실패 알림이 오니 2)~3) 을 다시 하면 됩니다.
 
 ## 1) 인스타그램 토큰 발급 (Meta 앱, 통합 로그인) — Buffer 를 쓰면 필요 없음

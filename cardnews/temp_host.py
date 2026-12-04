@@ -8,6 +8,7 @@ youtube 저장소의 instagram/temp_host.py 를 이미지용으로 고친 것.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 import os
 import secrets
 
@@ -94,8 +95,16 @@ class GitHubTempHost:
         except requests.RequestException as e:
             log.warning("임시 릴리스 조회 실패: %s", e)
             return 0
+        # 다른 작업(릴스·카드뉴스)이 지금 Buffer 로 넘기는 중인 파일은 건드리지 않도록 오래된 것만 지운다
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=2)
         n = 0
         for a in rel.get("assets", []):
+            try:
+                created = datetime.fromisoformat(str(a.get("created_at", "")).replace("Z", "+00:00"))
+            except ValueError:
+                created = None
+            if created and created > cutoff:
+                continue
             self.delete(int(a["id"]))
             n += 1
         return n
