@@ -27,6 +27,7 @@ from uploader.google_auth import drive_credentials
 from uploader.sheet import Row, Sheet
 
 from .api import Instagram, InstagramError
+from .buffer import Buffer, BufferError
 from .config import IGConfig
 from .temp_host import GitHubTempHost
 
@@ -233,6 +234,66 @@ class ReelUploader:
             self.host.delete(asset_id)
 
 
+def token_hint(e: Exception) -> str:
+    if isinstance(e, BufferError) and e.token_problem:
+        return "\nBuffer API 키가 만료됐거나 잘못됐습니다. Buffer → Settings → API 에서 새 키를 만들어 BUFFER_API_KEY Secret 에 넣어 주세요."
+    if isinstance(e, InstagramError) and e.token_problem:
+        return "\n토큰이 만료됐거나 권한이 없습니다. docs/SETUP.md 의 '인스타그램' 부분대로 토큰을 다시 넣어 주세요."
+    return ""
+
+
+BUFFER_PREFIX = "buffer:"
+
+
+def finish_pending_buffer(rows: list[Row], buf: Buffer, sheet, chat: Chat, tz: ZoneInfo) -> int:
+    """지난 실행에서 Buffer 에 넘겼지만 게시 확인을 못 한 행을 마무리한다. 아직 진행 중인 개수를 돌려준다."""
+    pending = 0
+    for r in rows:
+        mid = r.get("ig_media_id")
+        if r.get("ig_status").strip().lower() != "uploading" or not mid.startswith(BUFFER_PREFIX):
+            continue
+        name = r.get("file_name")
+        try:
+            status, link, err = buf.post_status(mid[len(BUFFER_PREFIX):])
+        except BufferError as e:
+            log.warning("Buffer 게시 상태 확인 실패 %s: %s", name, e)
+            pending += 1
+            continue
+        if status == "sent":
+            r.set("ig_status", "success")
+            r.set("ig_published_at", r.get("ig_started_at") or now_str(tz))
+            r.set("ig_url", link)
+            sheet.save(r)
+            log.info("✔ Buffer 게시 확인 %s → %s", name, link)
+            chat.send(f"{r.get('title') or os.path.splitext(name)[0]}\n{link or 'Buffer 에서 게시됨'}")
+        elif status == "error":
+            r.set("ig_status", "failed")
+            r.set("ig_media_id", "")
+            r.set("ig_error", f"Buffer 게시 실패: {err[:400]}")
+            sheet.save(r)
+            chat.send(f"❌ *인스타그램 릴스 게시 실패 (Buffer)*\n파일: {name}\n`{err[:300]}`\nBuffer 화면에서 확인해 주세요.", mention=True)
+        else:
+            pending += 1
+    return pending
+
+
+def publish_via_buffer(buf: Buffer, host: GitHubTempHost, path: str, ext: str, caption: str, cfg: IGConfig,
+                       r: Row, sheet, sleep=time.sleep) -> tuple[str | None, str]:
+    """(인스타 링크 — 확인 못 했으면 None, Buffer post id)"""
+    url, asset_id = host.upload(path, ext)
+    keep = False
+    try:
+        post_id = buf.create_reel(url, caption, cfg.share_to_feed, cfg.thumb_offset_ms)
+        r.set("ig_media_id", BUFFER_PREFIX + post_id)  # 중간에 끊겨도 같은 날 두 번 올리지 않도록 먼저 기록
+        sheet.save(r)
+        link = buf.wait_until_sent(post_id, cfg.process_timeout_minutes * 60 + 300, sleep=sleep)
+        keep = link is None  # 아직 게시 중이면 Buffer 가 영상을 가져갈 수 있게 남겨 둔다 (다음 실행에서 정리)
+        return link, post_id
+    finally:
+        if not keep:
+            host.delete(asset_id)
+
+
 def now_str(tz: ZoneInfo) -> str:
     return datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -246,8 +307,8 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = IGConfig.from_env()
     chat = Chat(os.environ.get("GOOGLE_CHAT_WEBHOOK_URL"))
-    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and not (cfg.access_token and cfg.sheet_id):
-        log.info("IG_ACCESS_TOKEN / SHEET_ID 가 아직 설정되지 않아 예약 실행을 건너뜁니다.")
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and not ((cfg.access_token or cfg.buffer_api_key) and cfg.sheet_id):
+        log.info("BUFFER_API_KEY(또는 IG_ACCESS_TOKEN) / SHEET_ID 가 아직 설정되지 않아 예약 실행을 건너뜁니다.")
         return 0
     try:
         cfg.validate()
@@ -255,9 +316,9 @@ def main() -> int:
     except SystemExit as e:
         chat.send(f"❌ *인스타그램 설정 오류*\n{e}\n{run_url()}", mention=True)
         raise
-    except InstagramError as e:
+    except (InstagramError, BufferError) as e:
         log.error("인스타그램 오류\n%s", traceback.format_exc())
-        hint = "\n토큰이 만료됐거나 권한이 없습니다. docs/SETUP.md 의 '인스타그램' 부분대로 토큰을 다시 넣어 주세요." if e.token_problem else ""
+        hint = token_hint(e)
         chat.send(f"❌ *인스타그램 실행 실패*\n`{str(e)[:400]}`{hint}\n{run_url()}", mention=True)
         return 1
     except Exception as e:  # noqa: BLE001
@@ -284,8 +345,16 @@ def _run(cfg: IGConfig, chat: Chat, sleep=time.sleep) -> int:
             sheet.save(r)
         chat.send(f"ℹ️ 인스타 자동 게시 시작일 전에 공개된 숏츠 {len(too_old)}개는 인스타그램에 올리지 않습니다. (시트 ig_status=skip)")
 
+    buf = Buffer(cfg.buffer_api_key, cfg.buffer_channel_id) if cfg.use_buffer else None
+    pending = finish_pending_buffer(rows, buf, sheet, chat, tz) if buf and not cfg.dry_run else 0
+
     if cfg.dry_run:
-        if cfg.access_token:
+        if buf:
+            try:
+                log.info("[DRY RUN] Buffer 인스타그램 채널: %s (%s)", buf.channel_id(), buf.channel_name or "?")
+            except BufferError as e:
+                log.warning("[DRY RUN] Buffer 채널 확인 실패: %s", e)
+        elif cfg.access_token:
             try:  # 토큰·계정 ID 확인용
                 ig = Instagram(cfg.access_token, cfg.api_version, cfg.api_host, cfg.ig_user_id)
                 log.info("[DRY RUN] 인스타그램 계정: @%s (IG_USER_ID = %s)", ig.username or "?", ig.user_id())
@@ -299,13 +368,20 @@ def _run(cfg: IGConfig, chat: Chat, sleep=time.sleep) -> int:
     if not todo:
         return 0
 
-    ig = Instagram(cfg.access_token, cfg.api_version, cfg.api_host, cfg.ig_user_id)
-    ig.user_id()
-    log.info("인스타그램 계정: @%s (ID %s, %s)", ig.username, ig.user_id(), cfg.api_host)
-    quota = ig.publishing_quota()
-    if quota:
-        log.info("최근 24시간 게시 %d / %d", *quota)
-    uploader = ReelUploader(ig, cfg, sleep)
+    if buf:
+        log.info("Buffer 로 게시: 인스타그램 채널 %s (%s)", buf.channel_id(), buf.channel_name or "?")
+        ig = uploader = None
+        host = GitHubTempHost(os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", ""))
+        if not pending:
+            host.cleanup_all()
+    else:
+        ig = Instagram(cfg.access_token, cfg.api_version, cfg.api_host, cfg.ig_user_id)
+        ig.user_id()
+        log.info("인스타그램 계정: @%s (ID %s, %s)", ig.username, ig.user_id(), cfg.api_host)
+        quota = ig.publishing_quota()
+        if quota:
+            log.info("최근 24시간 게시 %d / %d", *quota)
+        uploader = ReelUploader(ig, cfg, sleep)
     drive = Drive(dcreds)
 
     posted = failed = 0
@@ -331,6 +407,23 @@ def _run(cfg: IGConfig, chat: Chat, sleep=time.sleep) -> int:
             if size > MAX_REEL_BYTES:
                 raise InstagramError(f"파일이 {size / 1024 / 1024:.0f}MB 로 인스타그램 릴스 한도(300MB)를 넘습니다.")
             caption = render_caption(cfg.caption_template, r, cfg.description)
+            if buf:
+                wait_s = (p.due - datetime.now(tz)).total_seconds()
+                if wait_s > 0:
+                    log.info("게시 시각 %s 까지 %d분 대기", p.due.strftime("%H:%M"), int(wait_s // 60) + 1)
+                    sleep(wait_s)
+                link, post_id = publish_via_buffer(buf, host, path, ext, caption, cfg, r, sheet, sleep)
+                if link is None:
+                    log.warning("Buffer 가 아직 게시 중입니다 (post %s). 다음 실행에서 확인합니다.", post_id)
+                    continue
+                r.set("ig_status", "success")
+                r.set("ig_published_at", now_str(tz))
+                r.set("ig_url", link)
+                sheet.save(r)
+                posted += 1
+                log.info("✔ 게시 완료 %s → %s", name, link or post_id)
+                chat.send(f"{r.get('title') or os.path.splitext(name)[0]}\n{link or 'Buffer 에서 게시됨'}")
+                continue
             container = uploader.prepare(path, ext, caption)
             wait_s = (p.due - datetime.now(tz)).total_seconds()
             if wait_s > 0:
@@ -352,6 +445,11 @@ def _run(cfg: IGConfig, chat: Chat, sleep=time.sleep) -> int:
             failed += 1
             r.set("ig_status", "failed")
             r.set("ig_error", f"{type(e).__name__}: {str(e)[:450]}")
+            if buf and r.get("ig_media_id").startswith(BUFFER_PREFIX):
+                if isinstance(e, BufferError) and "게시에 실패" in str(e):
+                    r.set("ig_media_id", "")  # Buffer 가 실패로 끝냄 → 다음에 다시 시도 가능
+                else:
+                    r.set("ig_status", "uploading")  # Buffer 에 넘어간 뒤 확인만 못 함 → 다음 실행에서 상태 확인
             sheet.save(r)
             n = attempts + 1
             retry = (
@@ -359,11 +457,9 @@ def _run(cfg: IGConfig, chat: Chat, sleep=time.sleep) -> int:
                 if n < cfg.max_attempts
                 else "최대 재시도 횟수에 도달했습니다. 시트에서 ig_status 를 비우면 다시 시도합니다."
             )
-            hint = ""
-            if isinstance(e, InstagramError) and e.token_problem:
-                hint = "\n토큰이 만료됐거나 권한이 없습니다. docs/SETUP.md 의 '인스타그램' 부분대로 토큰을 다시 넣어 주세요."
+            hint = token_hint(e)
             chat.send(f"❌ *인스타그램 릴스 게시 실패*\n파일: {name}\n`{str(e)[:300]}`{hint}\n{retry}\n{run_url()}", mention=True)
-            if isinstance(e, InstagramError) and e.token_problem:
+            if isinstance(e, (InstagramError, BufferError)) and e.token_problem:
                 break
         finally:
             try:

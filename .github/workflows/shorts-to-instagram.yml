@@ -40,6 +40,9 @@ jobs:
 
       - name: Publish reels
         env:
+          # Buffer API 키가 있으면 Meta 앱 대신 Buffer 로 게시 (docs/REELS.md 'Buffer' 참고)
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_CHANNEL_ID: ${{ vars.BUFFER_CHANNEL_ID }} # 비우면 Buffer 의 인스타 채널을 자동으로 찾음
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           # 인스타그램 프로페셔널 계정 ID (비우면 토큰으로 자동으로 찾음)
           IG_USER_ID: ${{ secrets.IG_USER_ID || vars.IG_USER_ID }}
