@@ -456,3 +456,12 @@ def test_buffer_config_needs_no_meta_token():
     cfg(access_token=None, buffer_api_key="k").validate()
     with pytest.raises(SystemExit):
         cfg(access_token=None).validate()
+
+
+def test_plan_posts_before_youtube():
+    rows = [row(2, at(NOW + timedelta(days=3))), row(3, at(NOW + timedelta(days=2)))]
+    c = cfg(start_date="2026-12-01")
+    todo, _ = m.plan(rows, c, TZ, NOW)
+    assert ids(todo) == [3]  # 유튜브 공개일이 가장 이른 것
+    todo, _ = m.plan(rows, cfg(start_date="2026-12-01", before_youtube=False), TZ, NOW)
+    assert todo == []

@@ -102,7 +102,8 @@ def plan(rows: list[Row], cfg: IGConfig, tz: ZoneInfo, now: datetime) -> tuple[l
 
     규칙: 인스타그램은 하루에 1개, 매일 IG_PUBLISH_TIME(기본 08:00)에만 게시.
     - 그날 이미 게시(또는 게시 중)한 게 있으면 그날은 더 올리지 않는다 (재시도·수동 실행 포함)
-    - 그날 유튜브에 공개되는 숏츠를 우선 올리고, 없으면 밀린 것 중 가장 오래된 것
+    - 그날 유튜브에 공개되는 숏츠를 우선 올리고, 없으면 유튜브 공개일이 가장 이른 것
+      (밀린 것, 그다음 아직 유튜브 공개 전인 것. IG_BEFORE_YOUTUBE=false 면 공개 전 숏츠는 제외)
     - 게시 시각 IG_MAX_WAIT_MINUTES 전부터 준비, 게시 시각 + IG_PUBLISH_WINDOW_HOURS 까지만 게시
     """
     if cfg.test_post:
@@ -145,8 +146,8 @@ def plan(rows: list[Row], cfg: IGConfig, tz: ZoneInfo, now: datetime) -> tuple[l
                 too_old.append(r)  # 시작일(또는 인스타 연동) 전에 공개된 숏츠 → 자동 게시 안 함
                 continue
             reason = "new" if not st else f"ig_status='{st}'"
-        if yt_at > slot:
-            continue  # 유튜브 공개 전에는 올리지 않음
+        if yt_at > slot and not cfg.before_youtube:
+            continue  # IG_BEFORE_YOUTUBE=false 면 유튜브 공개 전에는 올리지 않음
         candidates.append((yt_at, r, reason))
     if busy_today or not candidates or now < slot - timedelta(minutes=cfg.max_wait_minutes):
         return [], too_old

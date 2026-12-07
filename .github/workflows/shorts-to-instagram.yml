@@ -69,6 +69,7 @@ jobs:
           IG_PUBLISH_TIME: ${{ vars.IG_PUBLISH_TIME }} # 기본 08:00, 하루 1개
           IG_PUBLISH_WINDOW_HOURS: ${{ vars.IG_PUBLISH_WINDOW_HOURS }}
           # 자동 게시 시작일. 12/3 까지는 인스타에 이미 예약된 콘텐츠가 있어 12/4 부터 시작
+          IG_BEFORE_YOUTUBE: ${{ vars.IG_BEFORE_YOUTUBE }} # 기본 true: 유튜브 공개 전 숏츠도 올림
           IG_START_DATE: ${{ vars.IG_START_DATE || '2026-12-04' }}
           IG_TEST_POST: ${{ inputs.test_post }}
           IG_MAX_ATTEMPTS: ${{ vars.IG_MAX_ATTEMPTS }}
