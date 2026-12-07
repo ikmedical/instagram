@@ -45,6 +45,8 @@ class IGConfig:
     stale_hours: int
     timezone: str
     dry_run: bool
+    # True 면 유튜브 공개 전인 숏츠도 인스타에 먼저 올린다 (사용자 결정 2026-12-07)
+    before_youtube: bool = True
     buffer_api_key: str | None = None
     buffer_channel_id: str | None = None
 
@@ -81,6 +83,7 @@ class IGConfig:
             stale_hours=_int("IG_STALE_HOURS", 3),
             timezone=_env("TIMEZONE", "Asia/Seoul") or "Asia/Seoul",
             dry_run=_bool("DRY_RUN", False),
+            before_youtube=_bool("IG_BEFORE_YOUTUBE", True),
         )
 
     @property
