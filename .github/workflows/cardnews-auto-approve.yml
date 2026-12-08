@@ -1,0 +1,40 @@
+name: 카드뉴스 자동 승인 (8시간 무응답)
+
+# 검수 요청 후 8시간 동안 의견이 없으면 카드뉴스 PR 을 병합하고 게시 워크플로를 실행한다.
+# 막으려면 PR 에 "검수 보류" 라벨을 달거나 댓글을 남긴다.
+on:
+  schedule:
+    - cron: "17 * * * *" # 매시 17분
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "병합 없이 판단만 로그로 확인"
+        type: boolean
+        default: false
+
+concurrency:
+  group: cardnews-auto-approve
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+
+jobs:
+  auto-approve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Auto approve
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CARDNEWS_AUTO_APPROVE_HOURS: ${{ vars.CARDNEWS_AUTO_APPROVE_HOURS }}
+        run: python -m cardnews.auto_approve

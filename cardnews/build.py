@@ -12,6 +12,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import chat, content
+from uploader.chat import parse_mentions
+
 from .config import Config
 from .google_drive import Drive, credentials
 from .sheet import CardSheet
@@ -19,8 +21,11 @@ from .sheet import CardSheet
 log = logging.getLogger("cardnews.build")
 
 
-def review_message(topic: str, folder_url: str) -> str:
-    return f"[카드뉴스 검수 요청]\n주제: {topic}\n폴더: {folder_url}"
+def review_message(topic: str, folder_url: str, mentions: str = "") -> str:
+    tags = " ".join(parse_mentions(mentions))
+    head = f"{tags} " if tags else ""
+    return (f"{head}[카드뉴스 검수 요청]\n주제: {topic}\n폴더: {folder_url}\n"
+            "8시간 안에 의견이 없으면 자동 승인되어 인스타그램에 게시됩니다.")
 
 
 def main(argv: list[str]) -> int:
@@ -43,7 +48,7 @@ def main(argv: list[str]) -> int:
             sheet.upsert(cs.slug, created_at=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M"),
                          topic=cs.topic, status="검수 대기", drive_folder=url, pr=cfg.pr_url, error="")
         # 검수 요청은 검수 스페이스로만. 비어 있으면 릴스 스페이스로 잘못 보내지 않고 로그만 남긴다
-        chat.send(cfg.review_webhook_url, review_message(cs.topic, url))
+        chat.send(cfg.review_webhook_url, review_message(cs.topic, url, cfg.review_mentions))
     return 0
 
 

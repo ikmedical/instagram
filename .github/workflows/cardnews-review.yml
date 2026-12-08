@@ -71,6 +71,8 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # 검수 요청은 카드뉴스 검수 스페이스 웹훅으로 (릴스 알림 스페이스 아님)
           CARDNEWS_REVIEW_WEBHOOK_URL: ${{ secrets.CARDNEWS_REVIEW_WEBHOOK_URL }}
+          # 검수 요청 때 태그할 직원 (비우면 config 기본값)
+          CARDNEWS_REVIEW_MENTIONS: ${{ vars.CARDNEWS_REVIEW_MENTIONS }}
           CARDNEWS_DRIVE_FOLDER_ID: ${{ vars.CARDNEWS_DRIVE_FOLDER_ID }}
           CARDNEWS_SHEET_ID: ${{ vars.CARDNEWS_SHEET_ID }}
           PR_URL: ${{ github.event.pull_request.html_url }}

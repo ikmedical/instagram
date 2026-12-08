@@ -42,6 +42,12 @@ def test_validate_long_title_line():
     assert any("9자" in e for e in content.validate(d))
 
 
+def test_review_message_mentions():
+    msg = review_message("주제", "https://x", "c123, 456")
+    assert msg.startswith("<users/c123> <users/456> [카드뉴스 검수 요청]")
+    assert review_message("주제", "https://x").startswith("[카드뉴스")
+
+
 def test_review_message_has_topic_and_link():
     msg = review_message("난청 신호", "https://drive.google.com/drive/folders/x")
     assert "난청 신호" in msg and "https://drive.google.com/drive/folders/x" in msg
@@ -198,3 +204,32 @@ def test_publish_via_buffer(monkeypatch, tmp_path):
     assert CS.saved["media_id"] == "buffer:p9" and CS.saved["permalink"] == "https://instagram.com/p/z"
     assert len(Host.deleted) == 6
     assert "https://instagram.com/p/z" in sent[-1]
+
+
+def _pr(**kw):
+    return {"number": 1, "draft": False, "labels": [], "created_at": "2026-12-08T00:00:00Z", **kw}
+
+
+OK_CHECKS = [{"name": "review", "status": "completed", "conclusion": "success"}]
+
+
+def test_auto_approve_decide():
+    from datetime import datetime, timezone
+    from cardnews.auto_approve import decide
+    t = lambda h: datetime(2026, 12, 8, h, tzinfo=timezone.utc)
+    c = "2026-12-08T00:00:00Z"
+    assert decide(_pr(), c, [], [], OK_CHECKS, t(9))[0]
+    assert not decide(_pr(), c, [], [], OK_CHECKS, t(7))[0]
+    assert not decide(_pr(labels=[{"name": "검수 보류"}]), c, [], [], OK_CHECKS, t(9))[0]
+    human = {"user": {"login": "kim", "type": "User"}, "created_at": "2026-12-08T01:00:00Z"}
+    assert not decide(_pr(), c, [human], [], OK_CHECKS, t(9))[0]
+    # 수정 커밋 이후엔 예전 댓글은 무시하고 8시간을 다시 센다
+    assert decide(_pr(), "2026-12-08T02:00:00Z", [human], [], OK_CHECKS, t(11))[0]
+    bot = {"user": {"login": "github-actions[bot]", "type": "Bot"}, "created_at": "2026-12-08T01:00:00Z"}
+    assert decide(_pr(), c, [bot], [], OK_CHECKS, t(9))[0]
+    assert not decide(_pr(), c, [], [], [{"status": "completed", "conclusion": "failure"}], t(9))[0]
+    assert not decide(_pr(), c, [], [{"state": "CHANGES_REQUESTED", "user": None}], OK_CHECKS, t(9))[0]
+    # 검수 요청 재전송(review 체크 재실행) 시점부터 다시 센다
+    resent = [{"name": "review", "status": "completed", "conclusion": "success", "completed_at": "2026-12-08T05:00:00Z"}]
+    assert not decide(_pr(), c, [], [], resent, t(12))[0]
+    assert decide(_pr(), c, [], [], resent, t(13))[0]
