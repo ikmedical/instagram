@@ -5,7 +5,7 @@
   - "검수 보류" 라벨, 초안(draft)
   - 마지막 커밋(=마지막 검수 요청) 이후 사람이 남긴 PR 댓글·리뷰, 또는 변경 요청 리뷰
   - 체크(테스트·검수 업로드)가 성공하지 않음, 병합 충돌
-기준 시각은 마지막 커밋과 PR 생성 시각 중 늦은 쪽. 수정 커밋이 올라오면 검수 요청이 다시 가므로 8시간도 다시 센다.
+기준 시각은 마지막 커밋, PR 생성, 마지막 검수 요청(review 체크 완료) 중 가장 늦은 때. 수정 커밋이 올라오면 검수 요청이 다시 가므로 8시간도 다시 센다.
 병합하면 cardnews-publish.yml 을 실행한다 (GITHUB_TOKEN 으로 병합하면 push 이벤트로는 워크플로가 돌지 않음).
 """
 from __future__ import annotations
@@ -37,7 +37,9 @@ def decide(pr: dict, commit_date: str, comments: list[dict], reviews: list[dict]
         return False, "초안"
     if any(l.get("name") == HOLD_LABEL for l in pr.get("labels", [])):
         return False, f"'{HOLD_LABEL}' 라벨"
-    since = max(_t(commit_date), _t(pr["created_at"]))
+    # 검수 요청을 다시 보내면(검수 워크플로 재실행) 그때부터 다시 센다
+    sent = [_t(c["completed_at"]) for c in checks if c.get("name") == "review" and c.get("completed_at")]
+    since = max([_t(commit_date), _t(pr["created_at"]), *sent])
     if any(r.get("state") == "CHANGES_REQUESTED" for r in reviews):
         return False, "변경 요청 리뷰"
     for c in comments + reviews:

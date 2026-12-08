@@ -229,3 +229,7 @@ def test_auto_approve_decide():
     assert decide(_pr(), c, [bot], [], OK_CHECKS, t(9))[0]
     assert not decide(_pr(), c, [], [], [{"status": "completed", "conclusion": "failure"}], t(9))[0]
     assert not decide(_pr(), c, [], [{"state": "CHANGES_REQUESTED", "user": None}], OK_CHECKS, t(9))[0]
+    # 검수 요청 재전송(review 체크 재실행) 시점부터 다시 센다
+    resent = [{"name": "review", "status": "completed", "conclusion": "success", "completed_at": "2026-12-08T05:00:00Z"}]
+    assert not decide(_pr(), c, [], [], resent, t(12))[0]
+    assert decide(_pr(), c, [], [], resent, t(13))[0]
