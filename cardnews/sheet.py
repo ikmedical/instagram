@@ -8,6 +8,8 @@ import logging
 
 from googleapiclient.discovery import build
 
+from uploader.retry import GOOGLE_API_RETRIES
+
 log = logging.getLogger(__name__)
 
 HEADERS = ["set", "created_at", "topic", "status", "drive_folder", "pr", "published_at", "instagram_url", "error"]
@@ -24,7 +26,7 @@ class CardSheet:
         self.svc = build("sheets", "v4", credentials=creds, cache_discovery=False).spreadsheets()
 
     def _rows(self) -> list[list[str]]:
-        return self.svc.values().get(spreadsheetId=self.id, range=f"{self.tab}!A:{_col(len(HEADERS) - 1)}").execute().get("values", [])
+        return self.svc.values().get(spreadsheetId=self.id, range=f"{self.tab}!A:{_col(len(HEADERS) - 1)}").execute(num_retries=GOOGLE_API_RETRIES).get("values", [])
 
     def upsert(self, set_name: str, **fields) -> None:
         try:
@@ -32,7 +34,7 @@ class CardSheet:
             if not rows:
                 self.svc.values().update(
                     spreadsheetId=self.id, range=f"{self.tab}!A1", valueInputOption="RAW", body={"values": [HEADERS]}
-                ).execute()
+                ).execute(num_retries=GOOGLE_API_RETRIES)
                 rows = [HEADERS]
             headers = rows[0]
             idx = next((i for i, r in enumerate(rows) if i and r and r[0] == set_name), None)
@@ -45,10 +47,10 @@ class CardSheet:
                 self.svc.values().append(
                     spreadsheetId=self.id, range=f"{self.tab}!A1", valueInputOption="RAW",
                     insertDataOption="INSERT_ROWS", body={"values": [row]},
-                ).execute()
+                ).execute(num_retries=GOOGLE_API_RETRIES)
             else:
                 self.svc.values().update(
                     spreadsheetId=self.id, range=f"{self.tab}!A{idx + 1}", valueInputOption="RAW", body={"values": [row]}
-                ).execute()
+                ).execute(num_retries=GOOGLE_API_RETRIES)
         except Exception as e:  # 시트 문제로 게시를 멈추지 않는다
             log.warning("관리 시트 기록 실패 (%s): %s", set_name, e)
