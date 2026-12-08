@@ -11,6 +11,8 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+from uploader.retry import GOOGLE_API_RETRIES
+
 from .config import Config
 
 log = logging.getLogger(__name__)
@@ -67,7 +69,7 @@ class Drive:
             q += f" and mimeType = '{mime}'"
         files = self.svc.files().list(
             q=q, fields="files(id, name, webViewLink)", supportsAllDrives=True, includeItemsFromAllDrives=True
-        ).execute().get("files", [])
+        ).execute(num_retries=GOOGLE_API_RETRIES).get("files", [])
         return files[0] if files else None
 
     def _folders(self, parent: str) -> list[dict]:
@@ -77,7 +79,7 @@ class Drive:
                 q=f"'{parent}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
                 fields="nextPageToken, files(id, name, webViewLink)", pageSize=200, pageToken=token,
                 supportsAllDrives=True, includeItemsFromAllDrives=True,
-            ).execute()
+            ).execute(num_retries=GOOGLE_API_RETRIES)
             out.extend(resp.get("files", []))
             token = resp.get("nextPageToken")
             if not token:
@@ -96,13 +98,13 @@ class Drive:
                 if f["name"] != name and not NUM_RE.match(f["name"]):
                     f = self.svc.files().update(
                         fileId=f["id"], body={"name": name}, fields="id, name, webViewLink", supportsAllDrives=True
-                    ).execute()
+                    ).execute(num_retries=GOOGLE_API_RETRIES)
                 return f
         return self.svc.files().create(
             body={"name": name, "mimeType": FOLDER_MIME, "parents": [parent]},
             fields="id, name, webViewLink",
             supportsAllDrives=True,
-        ).execute()
+        ).execute(num_retries=GOOGLE_API_RETRIES)
 
     def upload(self, parent: str, path: Path, mime: str = "image/jpeg") -> dict:
         """같은 이름 파일이 있으면 내용만 바꾼다 (수정본 재업로드)."""
@@ -111,10 +113,10 @@ class Drive:
         if found:
             return self.svc.files().update(
                 fileId=found["id"], media_body=media, fields="id, name", supportsAllDrives=True
-            ).execute()
+            ).execute(num_retries=GOOGLE_API_RETRIES)
         return self.svc.files().create(
             body={"name": path.name, "parents": [parent]},
             media_body=media,
             fields="id, name",
             supportsAllDrives=True,
-        ).execute()
+        ).execute(num_retries=GOOGLE_API_RETRIES)

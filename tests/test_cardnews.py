@@ -80,10 +80,12 @@ class FakeValues:
     def __init__(self, rows):
         self.rows = rows
         self.calls = []
+        self.retries = []
 
     def _exec(self, result=None):
         class R:
-            def execute(_self):
+            def execute(_self, num_retries=0):
+                self.retries.append(num_retries)
                 return result or {}
         return R()
 
@@ -119,6 +121,15 @@ def test_sheet_upsert_appends_then_updates():
     kind, rng, row2 = vals.calls[-1]
     assert kind == "update" and rng == "cardnews!A2"
     assert row2[HEADERS.index("topic")] == "주제" and row2[HEADERS.index("status")] == "게시 완료"
+
+
+def test_google_calls_retry_transient_errors():
+    # 시트·드라이브 호출은 503 같은 일시 오류를 지수 백오프로 재시도해야 한다
+    from cardnews.sheet import HEADERS
+    from uploader.retry import GOOGLE_API_RETRIES
+    s, vals = _sheet([HEADERS])
+    s.upsert("2026-12-03-x", topic="주제")
+    assert vals.retries and all(n == GOOGLE_API_RETRIES > 0 for n in vals.retries)
 
 
 def test_numbered_folder_name():
