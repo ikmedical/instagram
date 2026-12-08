@@ -42,6 +42,12 @@ def test_validate_long_title_line():
     assert any("9자" in e for e in content.validate(d))
 
 
+def test_review_message_mentions():
+    msg = review_message("주제", "https://x", "c123, 456")
+    assert msg.startswith("<users/c123> <users/456> [카드뉴스 검수 요청]")
+    assert review_message("주제", "https://x").startswith("[카드뉴스")
+
+
 def test_review_message_has_topic_and_link():
     msg = review_message("난청 신호", "https://drive.google.com/drive/folders/x")
     assert "난청 신호" in msg and "https://drive.google.com/drive/folders/x" in msg
