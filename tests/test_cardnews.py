@@ -204,3 +204,28 @@ def test_publish_via_buffer(monkeypatch, tmp_path):
     assert CS.saved["media_id"] == "buffer:p9" and CS.saved["permalink"] == "https://instagram.com/p/z"
     assert len(Host.deleted) == 6
     assert "https://instagram.com/p/z" in sent[-1]
+
+
+def _pr(**kw):
+    return {"number": 1, "draft": False, "labels": [], "created_at": "2026-12-08T00:00:00Z", **kw}
+
+
+OK_CHECKS = [{"name": "review", "status": "completed", "conclusion": "success"}]
+
+
+def test_auto_approve_decide():
+    from datetime import datetime, timezone
+    from cardnews.auto_approve import decide
+    t = lambda h: datetime(2026, 12, 8, h, tzinfo=timezone.utc)
+    c = "2026-12-08T00:00:00Z"
+    assert decide(_pr(), c, [], [], OK_CHECKS, t(9))[0]
+    assert not decide(_pr(), c, [], [], OK_CHECKS, t(7))[0]
+    assert not decide(_pr(labels=[{"name": "검수 보류"}]), c, [], [], OK_CHECKS, t(9))[0]
+    human = {"user": {"login": "kim", "type": "User"}, "created_at": "2026-12-08T01:00:00Z"}
+    assert not decide(_pr(), c, [human], [], OK_CHECKS, t(9))[0]
+    # 수정 커밋 이후엔 예전 댓글은 무시하고 8시간을 다시 센다
+    assert decide(_pr(), "2026-12-08T02:00:00Z", [human], [], OK_CHECKS, t(11))[0]
+    bot = {"user": {"login": "github-actions[bot]", "type": "Bot"}, "created_at": "2026-12-08T01:00:00Z"}
+    assert decide(_pr(), c, [bot], [], OK_CHECKS, t(9))[0]
+    assert not decide(_pr(), c, [], [], [{"status": "completed", "conclusion": "failure"}], t(9))[0]
+    assert not decide(_pr(), c, [], [{"state": "CHANGES_REQUESTED", "user": None}], OK_CHECKS, t(9))[0]
