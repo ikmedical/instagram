@@ -50,7 +50,7 @@ class Config:
             cardnews_sheet_id=_env("CARDNEWS_SHEET_ID", "1X_GBYHeapZnAm21rBiBFTwzvbexWKqRBgY0Wh3RMi9Y"),
             pr_url=_env("PR_URL"),
             review_webhook_url=_env("CARDNEWS_REVIEW_WEBHOOK_URL"),
-            review_mentions=_env("CARDNEWS_REVIEW_MENTIONS", "c2052368200050746928,c7266339638722910789"),
+            review_mentions=_env("CARDNEWS_REVIEW_MENTIONS", "104036595028923265474,107944620374447389267"),
             chat_webhook_url=_env("GOOGLE_CHAT_WEBHOOK_URL"),
             chat_error_webhook_url=_env("CHAT_ERROR_WEBHOOK_URL"),
             ig_access_token=_env("IG_ACCESS_TOKEN"),
