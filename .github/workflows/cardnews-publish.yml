@@ -1,13 +1,15 @@
 name: 카드뉴스 인스타그램 게시
 
-# 검수 승인 = PR 병합. main 에 들어온 세트 중 아직 안 올린 것을 캐러셀로 게시하고
-# sets/<세트>/state.json 에 게시 기록을 남긴다.
+# 검수 승인 = PR 병합. 게시는 화·목 오전 8시(KST): 자동 승인 워크플로가 07:20 쯤 이 워크플로를
+# at_slot 으로 실행하면 8시까지 기다렸다가 아직 안 올린 세트 중 가장 오래된 1개를 Buffer 로 올리고
+# sets/<세트>/state.json 에 게시 기록을 남긴다. 병합만으로는 게시되지 않는다.
 on:
-  push:
-    branches: [main]
-    paths: ["sets/**/content.json"]
   workflow_dispatch:
     inputs:
+      at_slot:
+        description: "오늘 오전 8시(KST)까지 기다렸다가 게시 (끄면 바로 게시)"
+        type: boolean
+        default: false
       dry_run:
         description: "게시 없이 대상과 캡션만 확인"
         type: boolean
@@ -23,7 +25,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04 # Playwright 가 아직 ubuntu 26.04 를 지원하지 않음
-    timeout-minutes: 30
+    timeout-minutes: 120 # 8시까지 대기 + Buffer 게시 확인
     steps:
       - uses: actions/checkout@v5
 
@@ -63,7 +65,7 @@ jobs:
           # 인스타 릴스 알림과 같은 스페이스 (성공·검수 / 실패 웹훅 분리)
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.IG_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           CHAT_ERROR_WEBHOOK_URL: ${{ secrets.IG_CHAT_ERROR_WEBHOOK_URL }}
-        run: python -m cardnews.publish ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python -m cardnews.publish ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.at_slot && '--at-slot' || '' }}
 
       - name: 게시 기록 저장
         if: always() && !inputs.dry_run

@@ -17,6 +17,7 @@ from .config import Config
 from .google_drive import credentials
 from .instagram import Instagram, InstagramError
 from instagram.buffer import Buffer, BufferError
+from .schedule import wait_seconds_until_slot
 from .sheet import CardSheet
 from .temp_host import GitHubTempHost
 
@@ -31,9 +32,11 @@ def main(argv: list[str], sleep=time.sleep) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--at-slot", action="store_true", help="오늘 오전 8시(KST)까지 기다렸다가 게시")
+    ap.add_argument("--max", type=int, default=1, help="한 번에 올릴 세트 수 (기본 1, 오래된 것부터)")
     args = ap.parse_args(argv)
 
-    todo = pending()
+    todo = pending()[: max(args.max, 1)]
     if not todo:
         log.info("게시할 세트가 없습니다.")
         return 0
@@ -50,6 +53,11 @@ def main(argv: list[str], sleep=time.sleep) -> int:
     sheet = None
     if cfg.cardnews_sheet_id and (cfg.drive_service_account_json or cfg.drive_refresh_token):
         sheet = CardSheet(credentials(cfg), cfg.cardnews_sheet_id)
+    if args.at_slot:
+        left = wait_seconds_until_slot(datetime.now(timezone.utc))
+        if left:
+            log.info("게시 시각(오전 8시)까지 %d분 기다립니다.", left // 60)
+            sleep(left)
     failed = 0
     for cs in todo:
         assets: list[int] = []
