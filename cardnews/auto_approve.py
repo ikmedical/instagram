@@ -1,4 +1,7 @@
-"""검수 요청 후 8시간 동안 별도 의견이 없으면 자동 승인(= PR 병합)한다.
+"""검수 요청(월·수) 후 별도 의견이 없으면 화·목 아침에 자동 승인(= PR 병합)하고 게시를 시작한다.
+
+화·목 07:20(KST)쯤 실행된다. 병합 후 게시 워크플로를 --at-slot 으로 실행해 오전 8시에 Buffer 로 올린다.
+마지막 검수 요청 뒤 최소 CARDNEWS_AUTO_APPROVE_HOURS(기본 6)시간은 지나야 한다 (수정본을 검토할 시간).
 
 대상: main 으로 가는 열린 PR 중 브랜치가 cardnews/ 로 시작하는 것.
 보류 조건 (하나라도 있으면 병합하지 않음):
@@ -19,7 +22,7 @@ import requests
 
 log = logging.getLogger("cardnews.auto_approve")
 HOLD_LABEL = "검수 보류"
-WAIT = timedelta(hours=float(os.environ.get("CARDNEWS_AUTO_APPROVE_HOURS") or 8))
+WAIT = timedelta(hours=float(os.environ.get("CARDNEWS_AUTO_APPROVE_HOURS") or 6))
 
 
 def _t(s: str) -> datetime:
@@ -52,7 +55,7 @@ def decide(pr: dict, commit_date: str, comments: list[dict], reviews: list[dict]
     left = since + WAIT - now
     if left > timedelta(0):
         return False, f"대기 중 ({int(left.total_seconds() // 60)}분 남음)"
-    return True, "8시간 동안 의견 없음"
+    return True, "검수 요청 후 의견 없음"
 
 
 class GH:
@@ -90,9 +93,12 @@ def main() -> int:
             gh("PUT", f"pulls/{n}/merge", json={"sha": sha, "merge_method": "merge",
                                                  "commit_title": f"{pr['title']} (#{n}) - 자동 승인"})
             merged += 1
-    if merged:
-        gh("POST", "actions/workflows/cardnews-publish.yml/dispatches", json={"ref": "main"})
-        log.info("%d개 병합, 게시 워크플로 실행", merged)
+    log.info("%d개 병합", merged)
+    if not dry and os.environ.get("DISPATCH_PUBLISH", "true").lower() == "true":
+        # 직접 승인(병합)된 세트도 여기서 게시된다. 게시할 세트가 없으면 게시 워크플로가 바로 끝난다
+        gh("POST", "actions/workflows/cardnews-publish.yml/dispatches",
+           json={"ref": "main", "inputs": {"at_slot": "true"}})
+        log.info("게시 워크플로 실행 (오전 8시 게시)")
     return 0
 
 
