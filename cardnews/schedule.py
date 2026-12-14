@@ -25,7 +25,7 @@ def slot_label(slot: datetime) -> str:
     return f"{slot.month}/{slot.day}({WEEKDAY_KO[slot.weekday()]}) 오전 {slot.hour}시"
 
 
-def wait_seconds_until_slot(now: datetime, max_wait_s: int = 90 * 60) -> float:
+def wait_seconds_until_slot(now: datetime, max_wait_s: int = 3 * 60 * 60) -> float:
     """오늘 게시 시각 전이면 남은 초, 이미 지났거나 너무 멀면 0 (바로 게시)."""
     now = now.astimezone(KST)
     left = (now.replace(hour=SLOT_HOUR, minute=0, second=0, microsecond=0) - now).total_seconds()

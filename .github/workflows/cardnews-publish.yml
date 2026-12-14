@@ -1,6 +1,6 @@
 name: 카드뉴스 인스타그램 게시
 
-# 검수 승인 = PR 병합. 게시는 화·목 오전 8시(KST): 자동 승인 워크플로가 07:20 쯤 이 워크플로를
+# 검수 승인 = PR 병합. 게시는 화·목 오전 8시(KST): 자동 승인 워크플로가 06시대에 이 워크플로를
 # at_slot 으로 실행하면 8시까지 기다렸다가 아직 안 올린 세트 중 가장 오래된 1개를 Buffer 로 올리고
 # sets/<세트>/state.json 에 게시 기록을 남긴다. 병합만으로는 게시되지 않는다.
 on:
@@ -25,7 +25,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04 # Playwright 가 아직 ubuntu 26.04 를 지원하지 않음
-    timeout-minutes: 120 # 8시까지 대기 + Buffer 게시 확인
+    timeout-minutes: 200 # 8시까지 대기(최대 3시간) + Buffer 게시 확인
     steps:
       - uses: actions/checkout@v5
 

@@ -51,6 +51,8 @@ def test_schedule_slots():
     assert slot_label(next_slot(datetime(2026, 12, 17, 9, 0, tzinfo=KST))) == "12/22(화) 오전 8시"
     assert wait_seconds_until_slot(datetime(2026, 12, 15, 7, 20, tzinfo=KST)) == 40 * 60
     assert wait_seconds_until_slot(datetime(2026, 12, 15, 8, 5, tzinfo=KST)) == 0
+    # 예약 실행이 06:13 에 돌면 8시까지 기다린다 (바로 올리지 않음)
+    assert wait_seconds_until_slot(datetime(2026, 12, 15, 6, 13, tzinfo=KST)) == 107 * 60
 
 
 def test_review_message_mentions():
