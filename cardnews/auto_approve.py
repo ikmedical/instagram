@@ -94,7 +94,11 @@ def main() -> int:
                                                  "commit_title": f"{pr['title']} (#{n}) - 자동 승인"})
             merged += 1
     log.info("%d개 병합", merged)
-    if not dry and os.environ.get("DISPATCH_PUBLISH", "true").lower() == "true":
+    busy = [r for st in ("queued", "in_progress", "waiting", "pending")
+            for r in gh("GET", "actions/workflows/cardnews-publish.yml/runs", params={"status": st, "per_page": 5}).get("workflow_runs", [])]
+    if busy:
+        log.info("게시 워크플로가 이미 대기·실행 중이라 다시 실행하지 않음 (run %s)", busy[0].get("id"))
+    elif not dry and os.environ.get("DISPATCH_PUBLISH", "true").lower() == "true":
         # 직접 승인(병합)된 세트도 여기서 게시된다. 게시할 세트가 없으면 게시 워크플로가 바로 끝난다
         gh("POST", "actions/workflows/cardnews-publish.yml/dispatches",
            json={"ref": "main", "inputs": {"at_slot": "true"}})

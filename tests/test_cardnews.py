@@ -163,8 +163,11 @@ def test_numbered_folder_name():
 def test_publish_via_buffer(monkeypatch, tmp_path):
     import cardnews.publish as pub
 
+    monkeypatch.setattr(pub, "published_on_remote", lambda cs: False)
+
     class CS:
         slug, topic, caption = "s1", "주제", "캡션"
+        state_file = tmp_path / "state.json"
         saved = {}
 
         def images(self):
@@ -246,3 +249,22 @@ def test_auto_approve_decide():
     resent = [{"name": "review", "status": "completed", "conclusion": "success", "completed_at": "2026-12-08T05:00:00Z"}]
     assert not decide(_pr(), c, [], [], resent, t(10))[0]
     assert decide(_pr(), c, [], [], resent, t(11))[0]
+
+
+def test_published_on_remote(tmp_path):
+    import subprocess
+    from cardnews import content
+    from cardnews.publish import published_on_remote
+    cs = content.CardSet.__new__(content.CardSet)
+    cs.path = content.SETS / "x"
+
+    def run(cmd, **kw):
+        if cmd[1] == "fetch":
+            return subprocess.CompletedProcess(cmd, 0)
+        assert cmd[2].startswith("origin/main:sets/x/")
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"published_at": "2026-12-17T08:00:00+09:00"}')
+    assert published_on_remote(cs, run=run)
+
+    def missing(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 0 if cmd[1] == "fetch" else 128, stdout="")
+    assert not published_on_remote(cs, run=missing)

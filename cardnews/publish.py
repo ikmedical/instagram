@@ -6,10 +6,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import chat, content
@@ -22,6 +25,25 @@ from .sheet import CardSheet
 from .temp_host import GitHubTempHost
 
 log = logging.getLogger("cardnews.publish")
+
+
+def published_on_remote(cs: content.CardSet, run=subprocess.run) -> bool:
+    """다른 게시 실행이 먼저 올렸는지 origin/main 의 state.json 으로 확인 (중복 게시 방지).
+
+    확인이 안 되면(git 없음 등) False 로 두고 그대로 진행한다.
+    """
+    try:
+        run(["git", "fetch", "-q", "origin", "main"], check=True, capture_output=True, timeout=60)
+        rel = Path(cs.state_file).resolve().relative_to(content.ROOT).as_posix()
+        r = run(["git", "show", f"origin/main:{rel}"], capture_output=True, text=True, timeout=30)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    if r.returncode != 0:
+        return False
+    try:
+        return bool(json.loads(r.stdout).get("published_at"))
+    except ValueError:
+        return False
 
 
 def pending() -> list[content.CardSet]:
@@ -60,6 +82,9 @@ def main(argv: list[str], sleep=time.sleep) -> int:
             sleep(left)
     failed = 0
     for cs in todo:
+        if published_on_remote(cs):
+            log.info("이미 다른 실행에서 게시됨, 건너뜀: %s", cs.topic)
+            continue
         assets: list[int] = []
         keep = False
         try:
