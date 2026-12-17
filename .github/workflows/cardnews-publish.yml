@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 200 # 8시까지 대기(최대 3시간) + Buffer 게시 확인
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main # 실행 요청 시점이 아니라 지금의 main (앞선 게시 기록 포함)
 
       - uses: actions/setup-node@v5
         with:
