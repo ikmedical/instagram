@@ -47,7 +47,7 @@ jobs:
         run: |
           python -c "from cardnews.publish import pending; print('\n'.join(str(c.path) for c in pending()))" > pending.txt
           cat pending.txt
-          while read -r s; do [ -n "$s" ] && node render/render.js "$s"; done < pending.txt
+          while read -r s; do if [ -n "$s" ]; then node render/render.js "$s"; fi; done < pending.txt
 
       - name: 게시
         env:
